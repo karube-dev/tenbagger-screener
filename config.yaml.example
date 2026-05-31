@@ -1,0 +1,28 @@
+# opencode LLM model for expert analysis
+opencode:
+  model: "opencode-go/deepseek-v4-flash"
+
+# Discord通知設定
+discord:
+  webhook_url: "https://discord.com/api/webhooks/XXXX/XXXX"   # ここにあなたのWebhook URLを設定
+
+# 候補銘柄の事前フィルタ条件
+screening:
+  max_market_cap: 20000000000      # $20B以下
+  min_market_cap: 300000000        # $300M以上
+  min_revenue_growth: 0.20         # 売上成長率20%以上
+  max_candidates: 80               # 詳細評価する最大銘柄数
+  min_stock_price: 5               # $5以上（ペニー株除外）
+
+# テンバガー判定の閾値
+scoring:
+  c1_ideal_market_cap: 1000000000  # $1B以下が理想
+  c1_max_market_cap: 10000000000   # $10B以下
+  c2_ideal_growth: 0.40            # 40%以上が理想
+  c6_profitability_weight: 1.5     # 黒字/利益拡大の重み
+
+  # 偽テンバガー否定条件の閾値
+  r4_max_years_loss: 3             # 3年以上連続赤字でFAIL
+  r6_min_fcf_margin: -0.10         # FCFマージン-10%以下で要注意
+  r7_max_capex_ratio: 0.30         # CapEx/売上30%超で要注意
+  d1_max_dilution_ratio: 2.0       # 4年で2倍以上発行株増加でFAIL
