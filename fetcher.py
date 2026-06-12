@@ -337,6 +337,43 @@ def fetch_stock_data(ticker: str) -> Optional[Dict]:
         price_to_sales = info.get('priceToSalesTrailing12Months') or info.get('priceToSales') or 0
         ev_to_revenue = info.get('enterpriseToRevenue') or 0
 
+        # R6-1: yfinance欠損時のフォールバック計算
+        ps_is_calculated = False
+        ev_is_calculated = False
+        market_cap = info.get('marketCap', 0)
+        total_revenue = info.get('totalRevenue', 0)
+        total_debt = info.get('totalDebt', 0) or 0
+        total_cash = info.get('totalCash', 0) or 0
+
+        # R6-3: 通貨情報の取得と不整合検出
+        currency = info.get('currency', '') or ''
+        financial_currency = info.get('financialCurrency', '') or ''
+        currency_mismatch = False
+        if currency and financial_currency and currency != financial_currency:
+            currency_mismatch = True
+            logger.info(f"{ticker}: 通貨不整合 — currency={currency}, financialCurrency={financial_currency}")
+
+        if currency_mismatch:
+            # 通貨不整合時: フォールバック計算をスキップし、yfinance由来のP/S・EV/Rも0にリセット
+            # （通貨混在のため意味のあるバリュエーション計算不可）
+            price_to_sales = 0
+            ev_to_revenue = 0
+            logger.info(f"{ticker}: 通貨不整合のためP/S・EV/Rを0にリセット (信頼不能)")
+        else:
+            if (price_to_sales == 0 or price_to_sales is None) and market_cap > 0 and total_revenue > 0:
+                price_to_sales = market_cap / total_revenue
+                ps_is_calculated = True
+                logger.info(f"{ticker}: P/S フォールバック計算 {price_to_sales:.2f} (market_cap/total_revenue)")
+
+            if (ev_to_revenue == 0 or ev_to_revenue is None) and market_cap > 0 and total_revenue > 0:
+                ev_calc = (market_cap + total_debt - total_cash) / total_revenue
+                if ev_calc > 0:
+                    ev_to_revenue = ev_calc
+                    ev_is_calculated = True
+                    logger.info(f"{ticker}: EV/R フォールバック計算 {ev_to_revenue:.2f} ((mc+debt-cash)/revenue)")
+                else:
+                    logger.info(f"{ticker}: EV/R フォールバック計算結果が負({ev_calc:.2f})のため0のまま")
+
         # IPO日からの経過年数
         ipo_date_str = info.get('ipoDate', '')
         ipo_years = None
@@ -423,6 +460,13 @@ def fetch_stock_data(ticker: str) -> Optional[Dict]:
             'city': info.get('city', ''),
             'exchange': info.get('exchange', ''),
             'long_business_summary': info.get('longBusinessSummary', ''),
+            # R6-1: フォールバック計算フラグ
+            'ps_is_calculated': ps_is_calculated,
+            'ev_is_calculated': ev_is_calculated,
+            # R6-3: 通貨不整合検出
+            'currency': currency,
+            'financial_currency': financial_currency,
+            'currency_mismatch': currency_mismatch,
         }
         return data
     except Exception as e:

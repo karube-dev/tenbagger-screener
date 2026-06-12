@@ -198,6 +198,20 @@ def _calc_china_risk_penalty(data: Dict) -> int:
 
     return max(-25, penalty)  # 下限-25
 
+# R6-4: 高インフレ通貨（名目売上成長がインフレ由来になる通貨）
+_HIGH_INFLATION_CURRENCIES = ['ARS', 'TRY', 'VES', 'EGP', 'NGN', 'LBP']
+
+
+def _check_currency_mismatch(data: Dict) -> tuple:
+    """通貨不整合と高インフレ通貨を検出する独立ヘルパー
+    Returns: (currency_mismatch, financial_currency, is_high_inflation)
+    """
+    currency_mismatch = data.get('currency_mismatch', False)
+    financial_currency = data.get('financial_currency', '')
+    is_high_inflation = financial_currency in _HIGH_INFLATION_CURRENCIES
+    return (currency_mismatch, financial_currency, is_high_inflation)
+
+
 def _is_underappreciated(data: Dict, config: Dict) -> bool:
     """市場が未認識かどうかを多角的に判定"""
     ac = data.get('analyst_count', 999)
@@ -236,6 +250,12 @@ def evaluate_criteria(data: Dict, config: Dict) -> Dict:
         'sector': data.get('sector', 'N/A') or 'N/A',
         'price_to_sales': data.get('price_to_sales', 0) or 0,
         'revenue_growth': data.get('revenue_growth', 0) or 0,
+        # R6-1: フォールバック計算フラグ（report.py用に伝播）
+        'ps_is_calculated': data.get('ps_is_calculated', False),
+        'ev_is_calculated': data.get('ev_is_calculated', False),
+        # R6-3: 通貨不整合情報（report.py用に伝播）
+        'currency_mismatch': data.get('currency_mismatch', False),
+        'financial_currency': data.get('financial_currency', ''),
     }
 
     mc = data.get('market_cap', 0) or 0
@@ -273,6 +293,25 @@ def evaluate_criteria(data: Dict, config: Dict) -> Dict:
         scores['details']['C2'] = f"PASS ({rg*100:.1f}%)"
     else:
         scores['details']['C2'] = f"FAIL ({rg*100:.1f}%)"
+
+    # R6-4: 通貨不整合によるC2無効化と高インフレ通貨ペナルティ
+    curr_mismatch, fin_currency, is_high_inflation = _check_currency_mismatch(data)
+    if curr_mismatch:
+        scores['flags'].append(
+            f"⚠️ 通貨不整合: 財務諸表は{fin_currency}建て・取引はUSD。"
+            f"P/S・EV/R等のバリュエーション指標は信頼不能"
+        )
+        if is_high_inflation:
+            # 高インフレ通貨: C2をFAILに上書き（名目成長はインフレ由来で実質成長を反映しない）
+            was_c2_pass = scores['details']['C2'].startswith('PASS')
+            scores['details']['C2'] = (
+                f"FAIL (高インフレ通貨{fin_currency}建て・名目成長はインフレ由来)"
+            )
+            if was_c2_pass:
+                scores['c_pass'] = max(0, scores['c_pass'] - 1)
+            scores['flags'].append(
+                f"🔥 高インフレ通貨: {fin_currency}建て売上成長率はインフレで水増しされており実質成長を反映しない"
+            )
 
     # --- C3: ウォール街の未認識性（再設計） ---
     ac = data.get('analyst_count', 0)
@@ -578,6 +617,15 @@ def evaluate_criteria(data: Dict, config: Dict) -> Dict:
     if _is_unreliable_analyst_data(data):
         base_score -= 5
         scores['flags'].append("⚠️ データ品質: yfinanceのアナリストデータが不正確な可能性あり・目視確認推奨")
+
+    # R6-1: yfinance欠損時の自前計算値フラグ
+    if data.get('ps_is_calculated') or data.get('ev_is_calculated'):
+        scores['flags'].append("P/S・EV/Rはyfinance欠損のため自前計算値")
+
+    # R6-4: 高インフレ通貨ペナルティ（通貨不整合かつ高インフレ通貨建て財務諸表）
+    curr_mismatch2, fin_currency2, is_high_inflation2 = _check_currency_mismatch(data)
+    if curr_mismatch2 and is_high_inflation2:
+        base_score -= 10
 
     # P/E割高ペナルティ（成長株はP/Eが高いのが普通だが、極端に高い場合は減点）
     pe = data.get('trailing_pe') or 0

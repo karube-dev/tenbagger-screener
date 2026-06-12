@@ -51,6 +51,8 @@ def generate_markdown_report(results: List[Dict], funnel_stats: Optional[Dict] =
         "- 🟡 様子見: C>=4/7 かつ R<=2/7 かつ 核心RF<=1FAIL かつ 希薄化<=1FAIL",
         "- 🔴 除外: 上記以外",
         "",
+        "* = yfinance欠損のため自前計算値",
+        "",
         "## 総合判定マトリクス",
         "",
         "| 銘柄 | 名称 | 適合度 | 株価 | 時価総額($B) | セクター | P/S | 売上成長率(%) | C条件 | R条件 | 核心RF | 希薄化 | 総合判定 |",
@@ -65,9 +67,15 @@ def generate_markdown_report(results: List[Dict], funnel_stats: Optional[Dict] =
         mc_b = (r.get('market_cap', 0) or 0) / 1e9
         sector = r.get('sector', 'N/A')
         ps = r.get('price_to_sales', 0) or 0
+        if r.get('currency_mismatch'):
+            ps_display = "N/A"
+        else:
+            ps_display = f"{ps:.1f}"
+            if r.get('ps_is_calculated'):
+                ps_display += "*"
         rg = (r.get('revenue_growth', 0) or 0) * 100
         lines.append(
-            f"| {r['ticker']} | {r['name']} | {score} | ${price:.2f} | {mc_b:.2f} | {sector} | {ps:.1f} | {rg:.1f} | {r['c_pass']}/7 | {r['r_fail']}/7 | {rf} | {dil} | {r['judgment']} |"
+            f"| {r['ticker']} | {r['name']} | {score} | ${price:.2f} | {mc_b:.2f} | {sector} | {ps_display} | {rg:.1f} | {r['c_pass']}/7 | {r['r_fail']}/7 | {rf} | {dil} | {r['judgment']} |"
         )
 
     lines.extend([
