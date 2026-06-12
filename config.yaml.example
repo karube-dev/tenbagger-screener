@@ -8,16 +8,17 @@ discord:
 
 # 候補銘柄の事前フィルタ条件
 screening:
-  max_market_cap: 20000000000      # $20B以下
-  min_market_cap: 300000000        # $300M以上
-  min_revenue_growth: 0.20         # 売上成長率20%以上
-  max_candidates: 80               # 詳細評価する最大銘柄数
+  max_market_cap: 5000000000       # $5B以下（テンバガーには小さく・P/S低め）
+  min_market_cap: 200000000        # $200M以上（極小株は流動性リスク）
+  min_revenue_growth: 0.15         # 売上成長率15%以上（堅実な成長）
+  max_candidates: 120              # 詳細評価する最大銘柄数
   min_stock_price: 5               # $5以上（ペニー株除外）
+  max_one_year_return: 50.0        # 1年リターン50%以下（既に上昇しすぎ除外）
 
 # テンバガー判定の閾値
 scoring:
   c1_ideal_market_cap: 1000000000  # $1B以下が理想
-  c1_max_market_cap: 10000000000   # $10B以下
+  c1_max_market_cap: 5000000000    # $5B以下
   c2_ideal_growth: 0.40            # 40%以上が理想
   c6_profitability_weight: 1.5     # 黒字/利益拡大の重み
 
@@ -26,3 +27,11 @@ scoring:
   r6_min_fcf_margin: -0.10         # FCFマージン-10%以下で要注意
   r7_max_capex_ratio: 0.30         # CapEx/売上30%超で要注意
   d1_max_dilution_ratio: 2.0       # 4年で2倍以上発行株増加でFAIL
+
+  # テンバガー拡張閾値
+  max_ps_ratio: 15.0               # P/S 15倍以上は「夢織り込み済み」として減点
+  max_ev_revenue: 15.0             # EV/Revenue 15倍以上も同様
+  max_pe_ratio: 30.0               # P/E 30倍以上は割高としてスキップ
+  max_analyst_count: 10            # アナリスト10人以上は「既に発見済み」
+  min_cash_runway_quarters: 4      # キャッシュランウェイ4四半期（1年）未満は要注意
+  min_green_score: 45              # 🟢投資可の最低適合度スコア（未満は🟡に降格）
