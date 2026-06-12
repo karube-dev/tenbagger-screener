@@ -72,6 +72,18 @@ def _detect_acquisition_growth(data: Dict, config: Dict) -> bool:
 
     return signals >= 2  # 2つ以上該当でM&A起因と判定
 
+def _is_bank_merger_growth(data: Dict) -> bool:
+    """銀行の合併起因による見せかけ売上成長を検出
+    industry に 'Bank' を含み、revenue_growth > 0.50 の場合、
+    有機的な収益成長ではない（合併起因がほぼ確実）と判定する。
+    """
+    industry = data.get('industry', '') or ''
+    revenue_growth = data.get('revenue_growth', 0) or 0
+
+    if 'bank' in industry.lower() and revenue_growth > 0.50:
+        return True
+    return False
+
 def _is_unreliable_analyst_data(data: Dict) -> bool:
     """yfinanceのアナリストデータが信頼できないかどうかを検出"""
     analyst_count = data.get('analyst_count', 0)
@@ -245,7 +257,11 @@ def evaluate_criteria(data: Dict, config: Dict) -> Dict:
         scores['details']['C1'] = f"FAIL (大きすぎ: ${mc/1e9:.2f}B)"
 
     # --- C2: 売上成長率（有機的成長のみ評価） ---
-    if _detect_acquisition_growth(data, config):
+    if _is_bank_merger_growth(data):
+        # 銀行の50%超収益成長 → 合併起因がほぼ確実
+        scores['details']['C2'] = f"FAIL (M&A起因疑義: 銀行の{rg*100:.0f}%成長は合併由来がほぼ確実)"
+        scores['flags'].append("銀行M&A: 地方銀行の50%超収益成長はほぼ合併起因・有機成長ではない")
+    elif _detect_acquisition_growth(data, config):
         # M&A起因成長 → C2を無効化（買収による見せかけの成長はテンバガーに非該当）
         scores['details']['C2'] = f"FAIL (M&A起因疑義: 買収による売上水増しの可能性 {rg*100:.1f}%)"
         scores['flags'].append("C2無効: 成長率は買収による可能性が高く、有機的成長と認められない")
@@ -546,6 +562,11 @@ def evaluate_criteria(data: Dict, config: Dict) -> Dict:
         base_score += 5
     if boring_bonus:
         base_score += 3
+
+    # R5-3: 銀行の合併起因成長ペナルティ
+    if _is_bank_merger_growth(data):
+        base_score -= 10
+        scores['flags'].append("⚠️ 銀行M&A起因: 地方銀行の50%超収益成長はほぼ合併由来・有機的成長ではない")
 
     # M&A起因成長フラグ（ROCKのような買収で売上水増しを検出）
     if _detect_acquisition_growth(data, config):

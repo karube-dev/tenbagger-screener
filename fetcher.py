@@ -131,6 +131,16 @@ def fetch_screener_candidates(config: Dict) -> tuple:
         except Exception as e:
             logger.warning(f"quarterlyrevenuegrowth.quarterly not available in screener: {e}, skipping growth filter")
 
+        # R5-2: スクリーナークエリに52週変化率条件を追加（1年リターン高除外をAPI側で実施）
+        max_1yr = config.get('max_one_year_return', 50.0)
+        try:
+            conditions_base.append(
+                EquityQuery('lt', ['fiftytwowkpercentchange', max_1yr])
+            )
+            logger.info(f"Added screener 52w change filter: fiftytwowkpercentchange < {max_1yr}%")
+        except Exception as e:
+            logger.warning(f"fiftytwowkpercentchange not available in screener: {e}, skipping 52w change filter")
+
         bands = _calculate_mcap_bands(min_mcap, max_mcap)
         all_tickers = []
         band_results = []

@@ -51,6 +51,7 @@ def main():
         'candidates_fetched': len(tickers),
         'band_counts': band_counts,  # R3-4: バンド別取得内訳
         'fund_excluded': 0,  # R4-2: ファンド/CEF除外
+        'lp_excluded': 0,    # R5-1: LP/MLP・投資会社（BDC）除外
         'otc_excluded': 0,
         'mcap_small': 0,
         'mcap_large': 0,
@@ -74,6 +75,22 @@ def main():
         if name and re.search(r'\bFund\b', name, re.IGNORECASE):
             logger.info(f"{ticker}: Skipped (Fund/CEF: {name})")
             funnel_stats['fund_excluded'] += 1
+            continue
+
+        # R5-1: LP/MLP・投資会社（BDC）除外
+        # LP/MLP: 分配金重視の器で株価10倍になりにくい
+        # 銘柄名が単語として ' LP' で終わる、または ' L.P.' を含む
+        if name and (name.endswith(' LP') or ' L.P.' in name):
+            logger.info(f"{ticker}: Skipped (LP/MLP: {name})")
+            funnel_stats['lp_excluded'] += 1
+            continue
+        # BDC: 投資会社もテンバガーの趣旨に反する
+        # industry が 'Asset Management' かつ 名前に投資会社パターンを含む
+        industry = data.get('industry', '')
+        if (industry == 'Asset Management'
+                and re.search(r'(Investment Corporation|Capital Corporation|Capital Corp)', name)):
+            logger.info(f"{ticker}: Skipped (BDC: {name})")
+            funnel_stats['lp_excluded'] += 1
             continue
 
         # OTC/ピンクシート除外（流動性・情報開示の面でテンバガー投資対象外）

@@ -32,6 +32,7 @@ def generate_markdown_report(results: List[Dict], funnel_stats: Optional[Dict] =
             f"| ├ 時価総額大きすぎ除外 | {funnel_stats.get('mcap_large', 0)} |",
             f"| ├ OTC/取引所対象外除外 | {funnel_stats.get('otc_excluded', 0)} |",
             f"| ├ ファンド/CEF除外 | {funnel_stats.get('fund_excluded', 0)} |",
+            f"| ├ LP/投資会社除外 | {funnel_stats.get('lp_excluded', 0)} |",
             f"| ├ 売上成長率低除外 | {funnel_stats.get('growth_low', 0)} |",
             f"| ├ 株価低除外 | {funnel_stats.get('price_low', 0)} |",
             f"| ├ P/S高除外 | {funnel_stats.get('ps_high', 0)} |",
